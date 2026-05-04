@@ -1,0 +1,39 @@
+---
+title: "Friends Dialogue Bonus"
+subtitle: "YOUR CHOICE"
+author: "YOUR NAME"
+pagetitle: "L06 YOUR NAME"
+date: today
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 4
+    toc-location: left
+    embed-resources: true
+    code-fold: false
+    link-external-newwindow: true
+
+execute:
+  warning: false
+  
+from: markdown+emoji
+reference-location: margin
+citation-location: margin
+---
+
+
+::: {.callout-tip icon=false}
+
+## Github Repo Link
+
+To link to your github **repo**sitory, appropriately edit the example link below. Meaning replace `https://your-github-repo-url` with your github repo url. Suggest verifying the link works before submitting.
+
+[https://your-github-repo-url](https://your-github-repo-url)
+
+:::
+
+## What to hand in
+
+Students should produce a very short report/executive summary that quickly outlines what they did and their results. The short report/executive summary should be submitted through canvas. **Your report should include a link to the associated GitHub repo.** As always, all code should be well documented and in the associated GitHub repo so we can review/replicate your analytic work. 
