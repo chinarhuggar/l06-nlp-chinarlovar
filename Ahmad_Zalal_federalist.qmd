@@ -1,0 +1,124 @@
+---
+title: "Federalist Papers Bonus"
+subtitle: "Authorship Prediction with NLP"
+author: "Zalal Ahmad"
+pagetitle: "L06 Zalal Ahmad"
+date: today
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 4
+    toc-location: left
+    embed-resources: true
+    code-fold: true
+    link-external-newwindow: true
+    
+execute:
+  warning: false
+  
+from: markdown+emoji
+reference-location: margin
+citation-location: margin
+---
+
+::: {.callout-tip icon=false}
+
+## Github Repo Link
+
+[Zalal Ahmad L06 Github Link](https://github.com/stat301-3-2026-spring/l06-nlp-chinarlovar)
+
+:::
+
+## Overview
+
+This analysis tackles the classic Mosteller & Wallace (1963) authorship attribution problem using modern NLP and supervised machine learning. The Federalist Papers comprise 85 articles, of which 65 have agreed-upon authorship (51 by Hamilton, 14 by Madison) and 15 are disputed. Using only the text of each paper, we built classifiers on the 65 known papers and predicted authorship of the 15 disputed ones.
+
+## Approach
+
+**Data preparation.** We loaded the `federalist.rda` dataset (85 papers with columns for name, title, author, and text). Jay's 5 papers were excluded since historians agree the disputed papers are between Hamilton and Madison only. The 15 disputed papers (coded as `NA` in the author field) were set aside for final prediction. The remaining 65 known-authorship papers were split 80/20 into training (51 papers) and testing (14 papers), stratified by author.
+
+**Text processing.** Following the `textrecipes` framework from *Supervised Machine Learning for Text Analysis in R*, we built a recipe that tokenized the raw text into words, removed English stopwords, filtered to the top 500 most frequent tokens, applied TF-IDF weighting, and normalized all predictors.
+
+**Models.** Three classifiers were tuned via 5-fold stratified cross-validation:
+
+```{r}
+#| label: source-analysis
+#| code-fold: true
+#| eval: false
+
+# full analysis code is in federalist_analysis.R
+source("federalist_analysis.R")
+```
+
+```{r}
+#| label: tbl-comparison
+#| echo: false
+
+tibble::tribble(
+  ~Model,             ~`CV Accuracy`, ~`Std Error`,
+  "Lasso Logistic",   0.940,          0.0245,
+  "Random Forest",    0.805,          0.0275,
+  "XGBoost",          0.865,          0.0468
+) |> knitr::kable(digits = 3)
+```
+
+The lasso logistic regression achieved the highest cross-validated accuracy at 94.0%, followed by XGBoost (86.5%) and random forest (80.5%). Lasso logistic regression was selected as the final model.
+
+## Test Set Evaluation
+
+On the held-out test set of 14 papers, the lasso logistic model achieved perfect classification: 100% accuracy and an ROC AUC of 1.0, correctly identifying all 11 Hamilton and 3 Madison papers.
+
+```{r}
+#| label: tbl-test
+#| echo: false
+
+tibble::tribble(
+  ~Metric,     ~Estimator, ~Estimate,
+  "Accuracy",  "binary",   1.000,
+  "ROC AUC",   "binary",   1.000
+) |> knitr::kable(digits = 3)
+```
+
+## Disputed Paper Predictions
+
+The best model was refit on all 65 known papers and used to predict authorship of the 15 disputed papers:
+
+```{r}
+#| label: tbl-disputed
+#| echo: false
+
+tibble::tribble(
+  ~Paper,                ~Prediction, ~`P(Hamilton)`, ~`P(Madison)`,
+  "Federalist No. 18",  "Madison",    0.026,          0.974,
+  "Federalist No. 19",  "Madison",    0.001,          0.999,
+  "Federalist No. 20",  "Hamilton",   0.553,          0.447,
+  "Federalist No. 49",  "Madison",    0.068,          0.932,
+  "Federalist No. 50",  "Hamilton",   0.960,          0.040,
+  "Federalist No. 51",  "Madison",    0.042,          0.958,
+  "Federalist No. 52",  "Hamilton",   0.558,          0.442,
+  "Federalist No. 53",  "Madison",    0.419,          0.581,
+  "Federalist No. 54",  "Hamilton",   0.886,          0.114,
+  "Federalist No. 55",  "Madison",    0.185,          0.815,
+  "Federalist No. 56",  "Hamilton",   0.609,          0.391,
+  "Federalist No. 57",  "Hamilton",   0.803,          0.197,
+  "Federalist No. 58",  "Madison",    0.072,          0.928,
+  "Federalist No. 62",  "Madison",    0.065,          0.935,
+  "Federalist No. 63",  "Madison",    0.193,          0.807
+) |> knitr::kable(digits = 3)
+```
+
+Overall, the model predicted 9 papers as Madison and 6 as Hamilton. Several of the Hamilton-predicted papers had probabilities close to 0.5 (No. 20 at 55.3%, No. 52 at 55.8%), indicating the model was uncertain about those attributions.
+
+## Comparison with Mosteller & Wallace
+
+Mosteller & Wallace (1963) concluded that Madison authored all 15 disputed papers using a Bayesian approach based on function-word frequencies. Our model agrees on 9 of the 15 papers but assigns 6 to Hamilton. However, many of the Hamilton-attributed papers have near-even predicted probabilities (No. 20, 52, 53, 56), suggesting the model is not confident in those attributions.
+
+There are a few factors that may explain the differences. First, our dataset is small: only 65 training papers with a 51:14 class imbalance favoring Hamilton, which may bias the classifier. Second, Mosteller & Wallace used a carefully curated set of high-frequency function words (e.g., "upon," "whilst," "enough") known to discriminate between the two authors, whereas our TF-IDF approach uses a broader but less targeted vocabulary. Third, the TF-IDF representation captures content words alongside stylistic markers, so topic differences between papers may partially confound the authorship signal.
+
+Despite these differences, both analyses agree on the core finding: the majority of disputed papers were written by Madison. The papers our model attributes to Hamilton with high confidence (No. 50 at 96.0%, No. 54 at 88.6%) would be interesting candidates for further stylometric analysis.
+
+## Conclusion
+
+Using supervised machine learning with TF-IDF text features, we achieved 94% cross-validated accuracy distinguishing Hamilton from Madison and perfect accuracy on the held-out test set. Our predictions for the disputed papers largely support the Mosteller & Wallace finding that Madison authored most of the disputed Federalist Papers, though our model is less decisive on a subset of papers where the two authors' styles appear to overlap.

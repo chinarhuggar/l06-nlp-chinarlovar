@@ -1,0 +1,151 @@
+---
+title: "Friends Dialogue Bonus"
+subtitle: "Speaker Prediction with NLP"
+author: "Zalal Ahmad"
+pagetitle: "L06 Zalal Ahmad"
+date: today
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 4
+    toc-location: left
+    embed-resources: true
+    code-fold: true
+    link-external-newwindow: true
+
+execute:
+  warning: false
+  
+from: markdown+emoji
+reference-location: margin
+citation-location: margin
+---
+
+::: {.callout-tip icon=false}
+
+## Github Repo Link
+
+[Zalal Ahmad L06 Github Link](https://github.com/stat301-3-2026-spring/l06-nlp-chinarlovar)
+
+:::
+
+## Overview
+
+This analysis uses dialogue from the TV show *Friends* to predict which of the six main cast members spoke a given line, based solely on the text of the utterance. This is a 6-class text classification problem — a random-guess baseline would yield approximately 16.7% accuracy.
+
+## Approach
+
+Data preparation. We loaded the `friends::friends` dataset containing all dialogue across 10 seasons. After filtering to the six main characters and removing very short utterances (≤10 characters), the full dataset contained between approximately 6,300 and 7,500 utterances per character. To ensure class balance and computational tractability, we downsampled to 2,000 utterances per character (12,000 total) and split 80/20 into training (9,600) and testing (2,400), stratified by speaker.
+
+```{r}
+#| label: tbl-fullcounts
+#| echo: false
+
+tibble::tribble(
+  ~Speaker,            ~`Utterances (Full Data)`,
+  "Rachel Green",      7545L,
+  "Ross Geller",       7535L,
+  "Chandler Bing",     7215L,
+  "Monica Geller",     7109L,
+  "Joey Tribbiani",    6890L,
+  "Phoebe Buffay",     6296L
+) |> knitr::kable()
+```
+
+Text processing. Using the `textrecipes` framework, we tokenized dialogue into words, removed English stopwords, filtered to the top 300 most frequent tokens, applied TF-IDF weighting, and normalized all predictors.
+
+Models. Three classifiers were tuned via 3-fold stratified cross-validation:
+
+```{r}
+#| label: source-analysis
+#| code-fold: true
+#| eval: false
+
+# full analysis code is in friends_analysis.R
+source("friends_analysis.R")
+```
+
+## Results
+
+### Model Comparison
+
+```{r}
+#| label: tbl-comparison
+#| echo: false
+
+tibble::tribble(
+  ~Model,                ~`CV Accuracy`, ~`Std Error`,
+  "Lasso Multinomial",   0.232,          0.00475,
+  "Random Forest",       0.235,          0.000741,
+  "XGBoost",             0.243,          0.00447
+) |> knitr::kable(digits = 3)
+```
+
+All three models performed similarly, with XGBoost achieving the highest cross-validated accuracy at 24.3%. All models substantially exceeded the 16.7% random-guess baseline. The lasso multinomial regression was selected as the final model for test set evaluation given its interpretability and competitive performance.
+
+### Test Set Evaluation
+
+On the held-out test set, the lasso multinomial model achieved 24.6% accuracy and a ROC AUC of 0.598.
+
+```{r}
+#| label: tbl-test
+#| echo: false
+
+tibble::tribble(
+  ~Metric,     ~Estimator,    ~Estimate,
+  "Accuracy",  "multiclass",  0.246,
+  "ROC AUC",   "hand_till",   0.598
+) |> knitr::kable(digits = 3)
+```
+
+### Confusion Matrix
+
+```{r}
+#| label: tbl-confusion
+#| echo: false
+
+tibble::tribble(
+  ~Prediction,       ~`Chandler Bing`, ~`Joey Tribbiani`, ~`Monica Geller`, ~`Phoebe Buffay`, ~`Rachel Green`, ~`Ross Geller`,
+  "Chandler Bing",   192L,             131L,              172L,             141L,             143L,            162L,
+  "Joey Tribbiani",  51L,              108L,              52L,              44L,              38L,             56L,
+  "Monica Geller",   52L,              45L,               63L,              49L,              52L,             39L,
+  "Phoebe Buffay",   32L,              38L,               27L,              62L,              34L,             36L,
+  "Rachel Green",    53L,              44L,               56L,              79L,              102L,            44L,
+  "Ross Geller",     20L,              34L,               30L,              25L,              31L,             63L
+) |> knitr::kable()
+```
+
+### Per-Character Accuracy
+
+```{r}
+#| label: tbl-perchar
+#| echo: false
+
+tibble::tribble(
+  ~Speaker,            ~Correct, ~Total, ~Accuracy,
+  "Chandler Bing",     192L,     400L,   0.480,
+  "Joey Tribbiani",    108L,     400L,   0.270,
+  "Rachel Green",      102L,     400L,   0.255,
+  "Monica Geller",     63L,      400L,   0.158,
+  "Ross Geller",       63L,      400L,   0.158,
+  "Phoebe Buffay",     62L,      400L,   0.155
+) |> knitr::kable(digits = 3)
+```
+
+Chandler Bing was by far the most identifiable character at 48.0% accuracy, nearly double the next-best character (Joey at 27.0%). Monica, Ross, and Phoebe hovered near the random-guess baseline of 16.7%, suggesting their dialogue is harder to distinguish from the ensemble.
+
+## Discussion
+
+Predicting the speaker of a single dialogue line is inherently difficult: much of sitcom conversation is generic and interchangeable ("What?", "I know!", "That's great!"). Nonetheless, all three models exceeded the random-guess baseline, demonstrating that the characters do have measurable linguistic fingerprints.
+
+Chandler's high identifiability likely reflects his distinctive comedic style: sarcasm, rhetorical questions, and exaggerated phrasing create a vocabulary signature that TF-IDF captures well. Joey's moderately elevated accuracy may reflect his simpler vocabulary and food-related references. On the other end, Monica, Ross, and Phoebe were frequently confused with one another and with Chandler, likely because their dialogue shares more common conversational patterns.
+
+The confusion matrix reveals that the model has a strong bias toward predicting Chandler Bing: this is the most frequent predicted class across all true speakers. This suggests that Chandler's linguistic features overlap substantially with general dialogue patterns, causing the model to over-predict his class.
+
+A few avenues could improve performance: using bigrams or trigrams to capture multi-word catchphrases, incorporating contextual features such as the scene or the previous speaker, or using more advanced embeddings (e.g., word2vec or sentence transformers) instead of bag-of-words TF-IDF.
+
+## Conclusion
+
+Using NLP-based supervised learning with TF-IDF features, we can predict *Friends* dialogue speakers at roughly 24.6% accuracy, meaningfully above the 16.7% chance baseline but well below perfect classification. The results highlight that some characters (especially Chandler) have more distinctive language, while others are harder to distinguish from text alone.
